@@ -1,0 +1,59 @@
+-- Add profile fields to User
+ALTER TABLE "User"
+  ADD COLUMN IF NOT EXISTS "firstName" TEXT NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS "lastName"  TEXT NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS "phone"     TEXT NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP;
+
+-- Add cabinet/order fields to Order
+ALTER TABLE "Order"
+  ADD COLUMN IF NOT EXISTS "firstName"     TEXT NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS "lastName"      TEXT NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS "email"         TEXT NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS "phone"         TEXT NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS "npCity"        TEXT,
+  ADD COLUMN IF NOT EXISTS "npBranch"      TEXT NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS "comment"       TEXT,
+  ADD COLUMN IF NOT EXISTS "links"         TEXT,
+  ADD COLUMN IF NOT EXISTS "goodsSek"      DOUBLE PRECISION NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS "weightKg"      DOUBLE PRECISION NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS "serviceFeeSek" DOUBLE PRECISION NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS "shippingSek"   DOUBLE PRECISION NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS "dutySek"       DOUBLE PRECISION NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS "dutyRate"      DOUBLE PRECISION NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS "sekToUsd"      DOUBLE PRECISION NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS "totalSek"      DOUBLE PRECISION NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS "totalUsd"      DOUBLE PRECISION NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS "updatedAt"     TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP;
+
+-- Helpful index for cabinet listing
+CREATE INDEX IF NOT EXISTS "Order_userId_createdAt_idx" ON "Order"("userId", "createdAt");
+
+-- Re-create OrderItem table (it was dropped in previous migration)
+CREATE TABLE IF NOT EXISTS "OrderItem" (
+  "id" TEXT NOT NULL,
+  "orderId" TEXT NOT NULL,
+  "url" TEXT NOT NULL,
+  "qty" INTEGER NOT NULL,
+  "unitPriceSek" DOUBLE PRECISION NOT NULL,
+  "unitWeightKg" DOUBLE PRECISION NOT NULL,
+  "size" TEXT,
+  "color" TEXT,
+  "note" TEXT,
+  CONSTRAINT "OrderItem_pkey" PRIMARY KEY ("id")
+);
+
+-- FK with cascade delete
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_constraint
+    WHERE conname = 'OrderItem_orderId_fkey'
+  ) THEN
+    ALTER TABLE "OrderItem"
+      ADD CONSTRAINT "OrderItem_orderId_fkey"
+      FOREIGN KEY ("orderId") REFERENCES "Order"("id")
+      ON DELETE CASCADE ON UPDATE CASCADE;
+  END IF;
+END $$;

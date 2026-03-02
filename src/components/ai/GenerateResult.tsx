@@ -1,0 +1,1 @@
+export default function GenerateResult(){return (<div style={{padding:14,borderRadius:18,border:"1px solid rgba(47,42,38,.14)",background:"rgba(245,236,226,.40)"}}><strong>Результат:</strong> тут з’явиться фото з приміркою (після AI).</div>);} 

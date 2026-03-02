@@ -1,0 +1,1 @@
+export default function StoreLink3D({name,url}:{name:string;url:string}){return (<a className="ts-storeLink" href={url} target="_blank" rel="noreferrer"><span className="ts-storeDot" aria-hidden="true"/><span style={{fontWeight:750,letterSpacing:".06em"}}>{name}</span></a>);} 

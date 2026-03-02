@@ -1,0 +1,371 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  ADMIN
+  SUPERADMIN
+}
+
+enum OrderStatus {
+  PROCESSING
+  AWAITING_PAYMENT
+  PAID
+  PURCHASED
+  SHIPPED
+  DELIVERED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  UNPAID
+  PAID
+}
+
+// Returns / paid return-fee workflow
+enum ReturnStatus {
+  REQUESTED
+  APPROVED
+  LABEL_SENT
+  IN_TRANSIT
+  RECEIVED
+  REFUNDED
+  REJECTED
+  CANCELLED
+}
+
+model User {
+  id        String  @id @default(uuid())
+  email     String  @unique
+  password  String
+  role      Role    @default(USER)
+  isBlocked Boolean @default(false)
+
+  sessionToken     String?
+  sessionVersion   Int       @default(1)
+  sessionUpdatedAt DateTime?
+
+  firstName String @default("")
+  lastName  String @default("")
+  phone     String @default("")
+
+  // Email verification (optional)
+  emailVerifiedAt      DateTime?
+  emailVerifyTokenHash String?
+  emailVerifyExpiresAt DateTime?
+
+  // Password reset tokens
+  passwordResetTokens PasswordResetToken[]
+
+  orders Order[]
+
+  // AI Virtual Try-On
+  aiCredits UserAiCredits?
+  tryOnJobs TryOnJob[]
+
+  createdAt             DateTime               @default(now())
+  updatedAt             DateTime               @updatedAt
+  aiCreditTopUpRequests AiCreditTopUpRequest[]
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Order {
+  id String @id @default(uuid())
+
+  // Human-friendly number for support / shipping labels
+  orderNo Int @unique @default(autoincrement())
+
+  user   User   @relation(fields: [userId], references: [id])
+  userId String
+
+  status        OrderStatus   @default(PROCESSING)
+  paymentStatus PaymentStatus @default(UNPAID)
+
+  // Stripe (optional, filled after checkout/webhook)
+  stripeSessionId       String?
+  stripePaymentIntentId String?
+  currency              String?   @default("SEK")
+  amountPaidSek         Float?
+  paidAt                DateTime?
+
+  purchasedAt    DateTime?
+  shippedAt      DateTime?
+  deliveredAt    DateTime?
+  trackingNumber String?
+
+  adminNote           String?
+  purchaseGoodsSek    Float?
+  purchaseShippingSek Float?
+  purchaseDutySek     Float?
+  extraFeesSek        Float?
+  profitSek           Float?
+
+  // Snapshot контактов/доставки (чтобы не терять историю, даже если профиль поменяется)
+  firstName String
+  lastName  String
+  email     String
+  phone     String
+  npCity    String
+  npBranch  String
+  comment   String?
+  links     String? // text with product links (raw)
+
+  // UAH checkout snapshot
+  sekToUah Float @default(0)
+  totalUah Float @default(0)
+
+  // Totals (в SEK / USD) — сохраняем то, что посчитал фронтенд, чтобы в кабинете не было "прыгающих" цифр
+  goodsSek      Float
+  weightKg      Float
+  serviceFeeSek Float
+  shippingSek   Float
+  dutySek       Float
+  dutyRate      Float
+  sekToUsd      Float
+  totalSek      Float
+  totalUsd      Float
+
+  // Backward compatibility (если где-то использовалось)
+  totalAmount Float @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  items         OrderItem[]
+  events        OrderEvent[]
+  // One return request per order (optional)
+  returnRequest OrderReturn?
+
+  @@index([userId, createdAt])
+}
+
+model OrderReturn {
+  id      String @id @default(cuid())
+  orderId String @unique
+  order   Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  status  ReturnStatus @default(REQUESTED)
+  feeEur  Int          @default(20)
+  feePaid Boolean      @default(false)
+
+  reason    String?
+  adminNote String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status, createdAt])
+}
+
+model OrderEvent {
+  id      String @id @default(cuid())
+  orderId String
+  order   Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  actorId    String?
+  actorEmail String?
+
+  type      String // STATUS | PAYMENT | TRACKING | NOTE | COSTS | SYSTEM
+  message   String
+  createdAt DateTime @default(now())
+
+  @@index([orderId, createdAt])
+}
+
+model OrderItem {
+  id      String @id @default(uuid())
+  orderId String
+  order   Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  url          String
+  qty          Int
+  unitPriceSek Float
+  unitWeightKg Float
+  size         String?
+  color        String?
+  note         String?
+}
+
+model SiteSettings {
+  id              Int      @id @default(1)
+  siteName        String   @default("True Sweden")
+  contactEmail    String   @default("info@truesweden.com")
+  serviceFeeSek   Float    @default(200)
+  defaultDutyRate Float    @default(0.1)
+  defaultSekToUsd Float    @default(0.1)
+  defaultSekToUah Float    @default(4.0)
+  updatedAt       DateTime @updatedAt
+}
+
+model VisitDay {
+  date      DateTime @id
+  count     Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// Simple metrics storage (visits / clicks). Useful for basic "посещаемость/клики"
+// without external analytics.
+model MetricEventDay {
+  day       DateTime
+  type      String // VISIT | CLICK | ...
+  key       String // pathname or action key
+  count     Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@id([day, type, key])
+  @@index([type])
+}
+
+model Shop {
+  id        String   @id @default(uuid())
+  name      String
+  url       String
+  isActive  Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([isActive, sortOrder])
+}
+
+model AdminLog {
+  id        String   @id @default(cuid())
+  adminId   String
+  action    String
+  entity    String
+  entityId  String?
+  meta      Json?
+  createdAt DateTime @default(now())
+
+  @@index([adminId, createdAt])
+  @@index([entity, createdAt])
+}
+
+enum EmailOutboxStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
+// Zero-cost, durable email queue (for SMTP send + retries)
+model EmailOutbox {
+  id            String            @id @default(cuid())
+  to            String
+  subject       String
+  html          String
+  status        EmailOutboxStatus @default(PENDING)
+  attempts      Int               @default(0)
+  lastError     String?
+  nextAttemptAt DateTime          @default(now())
+  sentAt        DateTime?
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  @@index([status, nextAttemptAt])
+  @@index([to, createdAt])
+}
+
+// Stripe webhook idempotency (process each Stripe event only once)
+model StripeWebhookEvent {
+  id                    String   @id @default(cuid())
+  eventId               String   @unique
+  type                  String
+  orderId               String?
+  stripeSessionId       String?
+  stripePaymentIntentId String?
+  createdAt             DateTime @default(now())
+
+  @@index([orderId, createdAt])
+  @@index([type, createdAt])
+}
+
+// Stripe Checkout idempotency (avoid duplicate checkout sessions on double click)
+model StripeCheckoutRequest {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  orderId   String
+  userId    String
+  sessionId String
+  createdAt DateTime @default(now())
+
+  @@index([orderId, createdAt])
+  @@index([userId, createdAt])
+}
+
+// AI credits for Virtual Try-On (AI примерочная)
+model UserAiCredits {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  credits   Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id])
+}
+
+// One Virtual Try-On job (stores inputs + result URL)
+model TryOnJob {
+  id            String   @id @default(cuid())
+  userId        String
+  status        String   @default("pending") // pending | completed | failed
+  garmentSource String // original product URL or direct image URL
+  garmentImage  String // resolved garment image URL used for try-on
+  inputImage    String // stored user image URL
+  resultImage   String? // stored result image URL
+  provider      String   @default("fal")
+  providerJobId String?
+  costUsd       Float?
+  error         String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
+}
+
+// Manual payment requests for AI credits (when Stripe is not available)
+enum AiTopUpStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model AiCreditTopUpRequest {
+  id          String        @id @default(cuid())
+  userId      String
+  pack        String // S10 | S30
+  credits     Int
+  amountUsd   Float
+  txRef       String? // optional bank tx reference
+  comment     String?
+  status      AiTopUpStatus @default(PENDING)
+  processedAt DateTime?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([status, createdAt])
+  @@index([userId, createdAt])
+}

@@ -1,0 +1,16 @@
+/* Backend Pack helper */
+.ts-textarea{
+  width:100%;
+  border-radius: 16px;
+  border: 1px solid rgba(47,42,38,.12);
+  background: rgba(245,236,226,.44);
+  padding: 12px 14px;
+  outline: none;
+  color: rgba(47,42,38,.94);
+  box-shadow: 0 10px 22px rgba(23,18,14,.06);
+  resize: vertical;
+}
+.ts-textarea:focus{
+  box-shadow: 0 0 0 6px rgba(176,140,92,.14), 0 16px 40px rgba(23,18,14,.10);
+  border-color: rgba(176,140,92,.30);
+}
