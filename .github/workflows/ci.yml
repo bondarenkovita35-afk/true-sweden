@@ -1,4 +1,5 @@
 name: CI
+
 on:
   push:
   pull_request:
@@ -9,14 +10,21 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-node@v4
         with:
           node-version: 20
           cache: npm
 
-      - run: npm ci --include=dev
+      - run: npm ci
+
+      - run: npm list prisma
+      - run: npx prisma --version
+      - run: ls -la node_modules/.bin
+
       - run: npm run db:generate
       # Prisma Client must be generated in CI before TypeScript typecheck/build.
+      
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
