@@ -1,4 +1,4 @@
-import { runOpenAITryOn } from "./openaiTryOn";
+
 
 export type TryOnProviderResult = {
   resultImageUrl: string;
@@ -30,11 +30,6 @@ export async function runTryOn(opts: TryOnInput): Promise<TryOnProviderResult> {
     // - OR first item from garmentImageUrls
     const garmentImageUrl = opts.garmentImageUrl || (opts.garmentImageUrls?.[0] ?? "");
     return runFalTryOn({ inputImageUrl: opts.inputImageUrl, garmentImageUrl });
-  }
-
-  if (provider === "openai") {
-    const r = await runOpenAITryOn(opts);
-    return { resultImageUrl: r.resultImageUrl, provider: "openai", providerJobId: r.providerJobId, costUsd: r.costUsd };
   }
 
   // Demo mode: return the user's input photo as "result".
