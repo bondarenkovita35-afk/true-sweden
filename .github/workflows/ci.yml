@@ -15,7 +15,6 @@ jobs:
       - run: npm ci --include=dev
       - run: npx prisma generate
       # Prisma Client must be generated in CI before TypeScript typecheck/build.
-      - run: npm run db:generate
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
