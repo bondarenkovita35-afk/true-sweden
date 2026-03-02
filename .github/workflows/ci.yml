@@ -6,20 +6,15 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 20
           cache: npm
-          
-      - run: pwd
-      - run: ls -la
-      - run: cat package.json | head -n 40
-      - run: node -p "require('./package.json').dependencies?.prisma"
-      
+
       - run: npm ci --include=dev
-      - run: ls -la node_modules/.bin | grep prisma || true
       - run: npm run db:generate
       # Prisma Client must be generated in CI before TypeScript typecheck/build.
       - run: npm run lint
