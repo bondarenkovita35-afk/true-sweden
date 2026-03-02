@@ -13,7 +13,7 @@ jobs:
           node-version: 20
           cache: npm
       - run: npm ci --include=dev
-      - run: npx prisma generate
+      - run: npm run db:generate
       # Prisma Client must be generated in CI before TypeScript typecheck/build.
       - run: npm run lint
       - run: npm run typecheck
