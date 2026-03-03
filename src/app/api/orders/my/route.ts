@@ -47,9 +47,12 @@ export const GET = withErrorHandler(async () => {
     },
   });
 
-  const dto = orders.map((o) => ({
+  type OrderRow = (typeof orders)[number];
+  type EventRow = OrderRow["events"][number];
+
+  const dto = orders.map((o: OrderRow) => ({
     ...mapOrderSummary(o as any),
-    events: o.events.map((e) => mapOrderEvent(e as any)),
+    events: (o.events ?? []).map((e: EventRow) => mapOrderEvent(e as any)),
   }));
 
   return ok({ orders: dto });

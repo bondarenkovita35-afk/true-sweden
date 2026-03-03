@@ -4,7 +4,6 @@ import { getStripe } from "../../../../lib/stripe";
 import { fail, ok } from "../../../../lib/api/http";
 import { enqueueEmail } from "../../../../lib/email/queue";
 import { paymentSuccessTemplate } from "../../../../lib/email/templates";
-import type { Prisma } from "@prisma/client";
 
 /**
  * Stripe Webhook endpoint.
@@ -31,7 +30,6 @@ export async function POST(req: Request) {
     return fail("stripe_signature_invalid", 400, e?.message);
   }
 
-  // Handle events
   try {
     // Idempotency: store Stripe event id first. If already processed -> ACK and stop.
     try {
@@ -40,16 +38,19 @@ export async function POST(req: Request) {
           eventId: event.id,
           type: event.type,
           orderId:
-            (event?.data?.object as any)?.metadata?.orderId || (event?.data?.object as any)?.metadata?.order_id || null,
+            (event?.data?.object as any)?.metadata?.orderId ||
+            (event?.data?.object as any)?.metadata?.order_id ||
+            null,
           stripeSessionId: (event?.data?.object as any)?.id || null,
           stripePaymentIntentId:
-            (event?.data?.object as any)?.payment_intent || (event?.data?.object as any)?.id || null,
+            (event?.data?.object as any)?.payment_intent ||
+            (event?.data?.object as any)?.id ||
+            null,
         },
       });
     } catch (e: any) {
       // P2002 = unique constraint (event already stored)
       if (e?.code === "P2002") {
-        // Already processed this Stripe event.
         return ok({ received: true, duplicate: true });
       }
       throw e;
@@ -77,11 +78,10 @@ export async function POST(req: Request) {
       }
 
       if (orderId) {
-        // Update order as paid (idempotent): if already PAID, do nothing.
         const amountTotal = typeof session?.amount_total === "number" ? session.amount_total : null; // in öre
         const amountPaidSek = amountTotal != null ? amountTotal / 100 : undefined;
 
-        const updatedInfo = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+        const updatedInfo = await prisma.$transaction(async (tx: typeof prisma) => {
           const order = await tx.order.findUnique({ where: { id: orderId } });
           if (!order) return null;
           if (order.paymentStatus === "PAID") return null;
@@ -130,10 +130,10 @@ export async function POST(req: Request) {
     // Optional: keep for robustness
     if (event.type === "payment_intent.succeeded") {
       const pi = event.data.object as any;
-      // If you want, you can map payment_intent -> order via metadata
       const orderId = pi?.metadata?.orderId as string | undefined;
+
       if (orderId) {
-        const updatedInfo2 = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+        const updatedInfo2 = await prisma.$transaction(async (tx: typeof prisma) => {
           const order = await tx.order.findUnique({ where: { id: orderId } });
           if (!order) return null;
           if (order.paymentStatus === "PAID") return null;
@@ -178,10 +178,8 @@ export async function POST(req: Request) {
       }
     }
   } catch (e: any) {
-    // Stripe expects 2xx for successful receipt. If DB update fails, return 500.
     return fail("webhook_processing_failed", 500, e?.message);
   }
 
-  // Acknowledge receipt
   return ok({ received: true });
 }

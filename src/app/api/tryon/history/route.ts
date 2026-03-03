@@ -12,7 +12,7 @@ export const GET = withErrorHandler(async () => {
     take: 50,
   });
 
-  const dto = jobs.map((j) => ({
+  const dto = jobs.map((j: (typeof jobs)[number]) => ({
     ...j,
     createdAt: j.createdAt.toISOString(),
     updatedAt: j.updatedAt.toISOString(),

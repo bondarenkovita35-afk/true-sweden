@@ -11,7 +11,6 @@ export const GET = withErrorHandler(async () => {
   today.setHours(0, 0, 0, 0);
 
   const [ordersTotal, ordersToday, pending, paid, usersTotal, revenueAgg, recentRaw] = await Promise.all([
-
     prisma.order.count(),
     prisma.order.count({ where: { createdAt: { gte: today } } }),
     prisma.order.count({ where: { status: "PROCESSING" } }),
@@ -47,7 +46,9 @@ export const GET = withErrorHandler(async () => {
     profitSek: revenueAgg._sum.profitSek || 0,
   };
 
-  const recent = recentRaw.map((o) => ({
+  type RecentRow = (typeof recentRaw)[number];
+
+  const recent = recentRaw.map((o: RecentRow) => ({
     id: o.id,
     publicNumber: getPublicNumber(o as any),
     createdAt: o.createdAt.toISOString(),
