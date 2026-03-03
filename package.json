@@ -12,13 +12,13 @@
     "setup": "node scripts/setup.cjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test:build": "tsc -p tsconfig.test.json",
-    "test": "npm run test:build && node --test \"./.testdist/tests/**/*.test.js\"",
+    "test": "npm run test:build && node --test ./.testdist/tests",
     "seed": "node scripts/seed.cjs",
     "reset-admin": "node scripts/reset-admin.cjs"
   },
   "dependencies": {
     "@fal-ai/client": "^1.9.3",
-    "@prisma/client": "^6.19.2",
+    "@prisma/client": "6.19.2",
     "bcryptjs": "^3.0.3",
     "jsonwebtoken": "^9.0.3",
     "next": "14.2.35",
@@ -45,6 +45,6 @@
     "postcss": "8.4.41",
     "tailwindcss": "3.4.10",
     "typescript": "5.5.4",
-    "prisma": "^6.19.2"
+    "prisma": "6.19.2"
   }
 }
