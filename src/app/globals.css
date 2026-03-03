@@ -987,3 +987,47 @@ PHOTO BLOCKS (Home / Stores / AI)
 .ts-heroPhoto{ margin-top: 14px; }
 .ts-heroPhoto .ts-photoCard{ aspect-ratio: 16/6; }
 @media (max-width: 900px){ .ts-heroPhoto .ts-photoCard{ aspect-ratio: 16/9; } }
+
+/* ===============================
+   MOBILE SAFE FIX (FINAL)
+   вставь в САМЫЙ КОНЕЦ globals.css
+================================= */
+
+/* фоновые псевдо-слои НЕ должны блокировать контент */
+.ts-page::before,
+.ts-page::after,
+.ts-shell::before,
+.ts-shell::after {
+  pointer-events: none !important;
+}
+
+/* основной контент кликабельный и выше фона */
+.ts-shell,
+.ts-main,
+.ts-container {
+  position: relative;
+  z-index: 1;
+  pointer-events: auto !important;
+}
+
+/* хедер всегда сверху и кликабельный */
+.ts-header {
+  position: sticky !important;
+  top: 0 !important;
+  z-index: 999999 !important;
+  pointer-events: auto !important;
+}
+.ts-header * {
+  pointer-events: auto !important;
+}
+
+/* чтобы контент не залезал под fixed/sticky header */
+.ts-main {
+  padding-top: 80px;
+}
+
+/* Чуть светлее затемнение на фото (мобилка была слишком тёмной) */
+.ts-photoCard::after{
+  background: linear-gradient(to top, rgba(0,0,0,.18), rgba(0,0,0,.02)) !important;
+  opacity: .55 !important;
+}
