@@ -27,7 +27,4 @@ export const SHOPS: Shop[] = [
   { category: "\u0414\u0406\u041c / LIFESTYLE", name: "Rusta", url: "https://www.rusta.com/sv-se" },
   { category: "\u0414\u0406\u041c / LIFESTYLE", name: "Dollarstore", url: "https://dollarstore.se/" },
   { category: "\u0414\u0406\u041c / LIFESTYLE", name: "Normal", url: "https://www.normal.se/" },
-  { category: "\u041f\u0420\u041e\u0414\u0423\u041a\u0422\u0418 / FOOD", name: "Willys", url: "https://www.willys.se/" },
-  { category: "\u041f\u0420\u041e\u0414\u0423\u041a\u0422\u0418 / FOOD", name: "Lidl", url: "https://www.lidl.se/" },
-  { category: "\u041f\u0420\u041e\u0414\u0423\u041a\u0422\u0418 / FOOD", name: "ICA Maxi", url: "https://www.ica.se/maxi/" },
 ];

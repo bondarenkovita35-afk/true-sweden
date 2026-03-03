@@ -7,10 +7,10 @@ const Body = z.object({
   action: z.enum(["APPROVE", "DECLINE"]),
 });
 
-export async function PATCH(
-  req: Request,
-  { params }: { params: { id: string } }
-) {
+// Тип транзакційного клієнта беремо від prisma.$transaction без імпорту Prisma
+type Tx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
+
+export async function PATCH(req: Request, { params }: { params: { id: string } }) {
   await requireAdmin();
 
   const bodyRaw = await req.json().catch(() => ({}));
@@ -21,24 +21,17 @@ export async function PATCH(
   });
 
   if (!topup) return fail("not_found", 404);
-  if (topup.status !== "PENDING") {
-    return fail("already_processed", 409, "Request already processed");
-  }
+  if (topup.status !== "PENDING") return fail("already_processed", 409, "Request already processed");
 
   if (action === "DECLINE") {
     await prisma.aiCreditTopUpRequest.update({
       where: { id: topup.id },
-      data: {
-        status: "REJECTED",
-        processedAt: new Date(),
-      },
+      data: { status: "REJECTED", processedAt: new Date() },
     });
-
     return ok({ ok: true });
   }
 
-  // APPROVE
-  await prisma.$transaction(async (tx: typeof prisma) => {
+  await prisma.$transaction(async (tx: Tx) => {
     await tx.userAiCredits.upsert({
       where: { userId: topup.userId },
       update: { credits: { increment: topup.credits } },
@@ -47,10 +40,7 @@ export async function PATCH(
 
     await tx.aiCreditTopUpRequest.update({
       where: { id: topup.id },
-      data: {
-        status: "APPROVED",
-        processedAt: new Date(),
-      },
+      data: { status: "APPROVED", processedAt: new Date() },
     });
   });
 
