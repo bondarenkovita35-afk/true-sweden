@@ -7,6 +7,9 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
+
+    "postinstall": "prisma generate",
+
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "setup": "node scripts/setup.cjs",
