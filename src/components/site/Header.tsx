@@ -26,6 +26,7 @@ export default function Header() {
   const [burgerOpen, setBurgerOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [me, setMe] = useState<MeResponse["user"]>(null);
+
   const menuRef = useRef<HTMLDivElement | null>(null);
   const closeTimer = useRef<number | null>(null);
 
@@ -63,11 +64,10 @@ export default function Header() {
     };
   }, []);
 
-  // IMPORTANT: when burger opens, close user dropdown; when user dropdown opens, close burger
+  // When burger opens, close user menu; when user menu opens, close burger
   useEffect(() => {
     if (burgerOpen) setMenuOpen(false);
   }, [burgerOpen]);
-
   useEffect(() => {
     if (menuOpen) setBurgerOpen(false);
   }, [menuOpen]);
@@ -96,9 +96,9 @@ export default function Header() {
     setMenuOpen(true);
   }
 
-  function scheduleCloseMenu() {
+  function closeMenuDelayed() {
     if (closeTimer.current) window.clearTimeout(closeTimer.current);
-    closeTimer.current = window.setTimeout(() => setMenuOpen(false), 160);
+    closeTimer.current = window.setTimeout(() => setMenuOpen(false), 800);
   }
 
   async function logout() {
@@ -109,6 +109,7 @@ export default function Header() {
       setMe(null);
       setMenuOpen(false);
       setBurgerOpen(false);
+      // soft refresh header state
       try {
         const res = await fetch("/api/auth/me", { cache: "no-store" });
         const data = (await res.json()) as MeResponse;
@@ -150,8 +151,14 @@ export default function Header() {
             ))}
           </nav>
 
-          {/* Right side: user + burger */}
-          <div className="ts-headerRight" ref={menuRef}>
+          {/* Right: user + burger */}
+          <div
+            className="ts-headerRight"
+            ref={menuRef}
+            onMouseEnter={openMenu}
+            onMouseLeave={closeMenuDelayed}
+            style={{ display: "flex", alignItems: "center", gap: 10 }}
+          >
             <button
               type="button"
               className="ts-iconPill"
@@ -159,8 +166,6 @@ export default function Header() {
               aria-label="Меню користувача"
               aria-expanded={menuOpen}
               onClick={() => setMenuOpen((v) => !v)}
-              onMouseEnter={openMenu}
-              onMouseLeave={scheduleCloseMenu}
             >
               {me ? (
                 <span className="ts-avatar" aria-hidden="true">
@@ -168,7 +173,12 @@ export default function Header() {
                 </span>
               ) : (
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                  <path d="M20 21a8 8 0 1 0-16 0" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+                  <path
+                    d="M20 21a8 8 0 1 0-16 0"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                  />
                   <path
                     d="M12 13a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z"
                     stroke="currentColor"
@@ -205,14 +215,17 @@ export default function Header() {
                         <span>Кошик</span>
                         <span aria-hidden>🛒</span>
                       </Link>
+
                       <Link href="/login" className="ts-userLink" onClick={() => setMenuOpen(false)}>
                         <span>Увійти</span>
                         <span aria-hidden>→</span>
                       </Link>
+
                       <Link href="/register" className="ts-userLink" onClick={() => setMenuOpen(false)}>
                         <span>Реєстрація</span>
                         <span aria-hidden>→</span>
                       </Link>
+
                       <Link href="/order-status" className="ts-userLink" onClick={() => setMenuOpen(false)}>
                         <span>Статус замовлення</span>
                         <span aria-hidden>→</span>
@@ -224,24 +237,29 @@ export default function Header() {
                         <span>Мій кабінет</span>
                         <span aria-hidden>→</span>
                       </Link>
+
                       <Link href="/order" className="ts-userLink" onClick={() => setMenuOpen(false)}>
                         <span>Кошик</span>
                         <span aria-hidden>🛒</span>
                       </Link>
+
                       <Link href="/order-status" className="ts-userLink" onClick={() => setMenuOpen(false)}>
                         <span>Статус замовлення</span>
                         <span aria-hidden>→</span>
                       </Link>
+
                       <Link href="/messages" className="ts-userLink" onClick={() => setMenuOpen(false)}>
                         <span>Повідомлення</span>
                         <span aria-hidden>→</span>
                       </Link>
+
                       {me.role === "ADMIN" ? (
                         <Link href="/admin" className="ts-userLink" onClick={() => setMenuOpen(false)}>
                           <span>Адмінка</span>
                           <span aria-hidden>→</span>
                         </Link>
                       ) : null}
+
                       <button type="button" className="ts-userLink ts-userLinkDanger" onClick={logout}>
                         <span>Вийти</span>
                         <span aria-hidden>⎋</span>
@@ -251,7 +269,8 @@ export default function Header() {
                 </div>
 
                 <div className="ts-pillNote">
-                  Оплата: після підтвердження замовлення ви отримаєте реквізити (оплата карткою). Повідомлення доступні тільки у кабінеті після входу.
+                  Оплата: після підтвердження замовлення ви отримаєте реквізити (оплата карткою). Повідомлення доступні
+                  тільки у кабінеті після входу.
                 </div>
               </div>
             )}
@@ -271,7 +290,7 @@ export default function Header() {
           </div>
         </div>
 
-        {/* IMPORTANT: mobile nav ALWAYS in DOM, controlled by data-open like your CSS */}
+        {/* Mobile menu always in DOM, controlled by data-open like CSS expects */}
         <nav className="ts-mobileNav" data-open={burgerOpen ? "true" : "false"} aria-label="Мобільне меню">
           {NAV.map((i) => (
             <Link
@@ -296,11 +315,17 @@ export default function Header() {
               <Link href="/register" onClick={() => setBurgerOpen(false)}>
                 Реєстрація
               </Link>
+              <Link href="/order-status" onClick={() => setBurgerOpen(false)}>
+                Статус замовлення
+              </Link>
             </>
           ) : (
             <>
               <Link href="/account" onClick={() => setBurgerOpen(false)}>
                 Мій кабінет
+              </Link>
+              <Link href="/order-status" onClick={() => setBurgerOpen(false)}>
+                Статус замовлення
               </Link>
               {me.role === "ADMIN" ? (
                 <Link href="/admin" onClick={() => setBurgerOpen(false)}>
