@@ -866,17 +866,7 @@ async function handleTryOn() {
               ) : null}
             </div>
           </div>
-
-          {/* History */}
-          <div className="ts-divider" />
-          <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", alignItems: "baseline" }}>
-            <div>
-              <div className="ts-luxHeading" style={{ fontSize: 12 }}>Останні результати</div>
-              <div style={{ marginTop: 6, color: "rgba(47,42,38,.70)", fontSize: 13 }}>Щоб швидко порівнювати та обирати найкращий.</div>
-            </div>
-            <button className="ts-btn ts-btnGhost" type="button" onClick={loadHistory}>Оновити</button>
-          </div>
-
+          
           <div
             style={{
               marginTop: 12,
