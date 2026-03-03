@@ -63,6 +63,24 @@ export default function Header() {
     };
   }, []);
 
+  // IMPORTANT: when burger opens, close user dropdown; when user dropdown opens, close burger
+  useEffect(() => {
+    if (burgerOpen) setMenuOpen(false);
+  }, [burgerOpen]);
+
+  useEffect(() => {
+    if (menuOpen) setBurgerOpen(false);
+  }, [menuOpen]);
+
+  // Close burger on resize to desktop
+  useEffect(() => {
+    const onResize = () => {
+      if (window.innerWidth > 920) setBurgerOpen(false);
+    };
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+
   const initials = useMemo(() => {
     if (!me) return "";
     const a = (me.firstName || "").trim().slice(0, 1).toUpperCase();
@@ -86,11 +104,11 @@ export default function Header() {
   async function logout() {
     try {
       await fetch("/api/auth/logout", { method: "POST" });
-    clearAllOrderStorage();
+      clearAllOrderStorage();
     } finally {
       setMe(null);
       setMenuOpen(false);
-      // soft refresh header state
+      setBurgerOpen(false);
       try {
         const res = await fetch("/api/auth/me", { cache: "no-store" });
         const data = (await res.json()) as MeResponse;
@@ -102,40 +120,38 @@ export default function Header() {
   }
 
   return (
-    <header
-      className="ts-header"
-      style={{
-        position: "fixed",
-        top: 0,
-        left: 0,
-        right: 0,
-        zIndex: 2147483647,
-        pointerEvents: "auto",
-      }}
-    >
+    <header className="ts-header">
       <Container>
         <div className="ts-headerBar">
-          <Link className="ts-brand" href="/" onClick={() => (setBurgerOpen(false), setMenuOpen(false))}>
+          <Link
+            className="ts-brand"
+            href="/"
+            onClick={() => {
+              setBurgerOpen(false);
+              setMenuOpen(false);
+            }}
+          >
             <span className="ts-brandTitle">TRUE SWEDEN</span>
             <span className="ts-brandSub">Premium shopping service</span>
           </Link>
 
           <nav className="ts-nav" aria-label="Основне меню">
             {NAV.map((i) => (
-              <Link key={i.href} href={i.href} onClick={() => (setBurgerOpen(false), setMenuOpen(false))}>
+              <Link
+                key={i.href}
+                href={i.href}
+                onClick={() => {
+                  setBurgerOpen(false);
+                  setMenuOpen(false);
+                }}
+              >
                 {i.label}
               </Link>
             ))}
           </nav>
 
-	          {/* Right icon: account (cart доступний всередині кабінету /order) */}
-          <div
-            className="ts-headerRight"
-            style={{ display: "flex", alignItems: "center", gap: 10 }}
-            ref={menuRef}
-            onMouseEnter={openMenu}
-            onMouseLeave={scheduleCloseMenu}
-          >
+          {/* Right side: user + burger */}
+          <div className="ts-headerRight" ref={menuRef}>
             <button
               type="button"
               className="ts-iconPill"
@@ -143,6 +159,8 @@ export default function Header() {
               aria-label="Меню користувача"
               aria-expanded={menuOpen}
               onClick={() => setMenuOpen((v) => !v)}
+              onMouseEnter={openMenu}
+              onMouseLeave={scheduleCloseMenu}
             >
               {me ? (
                 <span className="ts-avatar" aria-hidden="true">
@@ -150,12 +168,7 @@ export default function Header() {
                 </span>
               ) : (
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                  <path
-                    d="M20 21a8 8 0 1 0-16 0"
-                    stroke="currentColor"
-                    strokeWidth="1.8"
-                    strokeLinecap="round"
-                  />
+                  <path d="M20 21a8 8 0 1 0-16 0" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
                   <path
                     d="M12 13a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z"
                     stroke="currentColor"
@@ -171,7 +184,9 @@ export default function Header() {
               <div className="ts-userPanel" role="menu" aria-label="Меню користувача">
                 {me ? (
                   <div className="ts-userHeader">
-                    <div className="ts-userName">{me.firstName} {me.lastName}</div>
+                    <div className="ts-userName">
+                      {me.firstName} {me.lastName}
+                    </div>
                     <div className="ts-userEmail">{me.email}</div>
                   </div>
                 ) : (
@@ -235,9 +250,9 @@ export default function Header() {
                   )}
                 </div>
 
-	                <div className="ts-pillNote">
-	                  Оплата: після підтвердження замовлення ви отримаєте реквізити (оплата карткою). Повідомлення доступні тільки у кабінеті після входу.
-	                </div>
+                <div className="ts-pillNote">
+                  Оплата: після підтвердження замовлення ви отримаєте реквізити (оплата карткою). Повідомлення доступні тільки у кабінеті після входу.
+                </div>
               </div>
             )}
 
@@ -256,59 +271,65 @@ export default function Header() {
           </div>
         </div>
 
-        {burgerOpen && (
-          <nav className="ts-mobileNav" aria-label="Мобільне меню">
-            {NAV.map((i) => (
-              <Link key={i.href} href={i.href} onClick={() => (setBurgerOpen(false), setMenuOpen(false))}>
-                {i.label}
+        {/* IMPORTANT: mobile nav ALWAYS in DOM, controlled by data-open like your CSS */}
+        <nav className="ts-mobileNav" data-open={burgerOpen ? "true" : "false"} aria-label="Мобільне меню">
+          {NAV.map((i) => (
+            <Link
+              key={i.href}
+              href={i.href}
+              onClick={() => {
+                setBurgerOpen(false);
+                setMenuOpen(false);
+              }}
+            >
+              {i.label}
+            </Link>
+          ))}
+
+          <div style={{ height: 8 }} />
+
+          {!me ? (
+            <>
+              <Link href="/login" onClick={() => setBurgerOpen(false)}>
+                Увійти
               </Link>
-            ))}
-
-            <div style={{ height: 8 }} />
-
-            {!me ? (
-              <>
-                <Link href="/login" onClick={() => setBurgerOpen(false)}>
-                  Увійти
+              <Link href="/register" onClick={() => setBurgerOpen(false)}>
+                Реєстрація
+              </Link>
+            </>
+          ) : (
+            <>
+              <Link href="/account" onClick={() => setBurgerOpen(false)}>
+                Мій кабінет
+              </Link>
+              {me.role === "ADMIN" ? (
+                <Link href="/admin" onClick={() => setBurgerOpen(false)}>
+                  Адмінка
                 </Link>
-                <Link href="/register" onClick={() => setBurgerOpen(false)}>
-                  Реєстрація
-                </Link>
-              </>
-            ) : (
-              <>
-                <Link href="/account" onClick={() => setBurgerOpen(false)}>
-                  Мій кабінет
-                </Link>
-                {me.role === "ADMIN" ? (
-                  <Link href="/admin" onClick={() => setBurgerOpen(false)}>
-                    Адмінка
-                  </Link>
-                ) : null}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setBurgerOpen(false);
-                    logout();
-                  }}
-                  style={{
-                    display: "block",
-                    width: "100%",
-                    textAlign: "left",
-                    padding: "10px 10px",
-                    borderRadius: 14,
-                    border: "none",
-                    background: "transparent",
-                    color: "rgba(47,42,38,.90)",
-                    cursor: "pointer",
-                  }}
-                >
-                  Вийти
-                </button>
-              </>
-            )}
-          </nav>
-        )}
+              ) : null}
+              <button
+                type="button"
+                onClick={() => {
+                  setBurgerOpen(false);
+                  logout();
+                }}
+                style={{
+                  display: "block",
+                  width: "100%",
+                  textAlign: "left",
+                  padding: "10px 10px",
+                  borderRadius: 14,
+                  border: "none",
+                  background: "transparent",
+                  color: "rgba(47,42,38,.90)",
+                  cursor: "pointer",
+                }}
+              >
+                Вийти
+              </button>
+            </>
+          )}
+        </nav>
       </Container>
     </header>
   );
