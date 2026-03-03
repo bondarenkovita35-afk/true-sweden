@@ -121,13 +121,6 @@ export default function MessagesPage() {
           ))}
         </div>
       )}
-
-      <div className="card" style={{ padding: 16, marginTop: 18 }}>
-        <h3 style={{ marginTop: 0 }}>Email (опційно)</h3>
-        <div style={{ opacity: 0.8 }}>
-          Якщо налаштувати SMTP, події будуть дублюватися листом. Навіть без оплати.
-        </div>
-      </div>
     </main>
   );
 }
