@@ -3,6 +3,7 @@ import { withErrorHandler } from "../../../lib/api/withErrorHandler";
 import { ok, fail } from "../../../lib/api/http";
 import { isSmtpConfigured, sendMail } from "../../../lib/mailer";
 import { getClientIp, rateLimit } from "../../../lib/rateLimit";
+console.log("CONTACT_HIT", new Date().toISOString());
 
 export const runtime = "nodejs";
 
