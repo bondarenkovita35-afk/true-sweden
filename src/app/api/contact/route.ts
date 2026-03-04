@@ -1,30 +1,23 @@
 import { z } from "zod";
 import { withErrorHandler } from "../../../lib/api/withErrorHandler";
 import { ok, fail } from "../../../lib/api/http";
-import { enqueueEmail } from "../../../lib/email/queue";
+import { isSmtpConfigured, sendMail } from "../../../lib/mailer";
 import { getClientIp, rateLimit } from "../../../lib/rateLimit";
 
-export const runtime = "nodejs"; // важно, если внутри nodemailer/SMTP
-// export const dynamic = "force-dynamic"; // опционально
+export const runtime = "nodejs";
 
 const ContactSchema = z.object({
-  name: z.string().max(100).optional().default(""),
-  email: z.string().email().transform((v) => v.trim().toLowerCase()),
-  subject: z.string().max(140).optional().default(""),
-  message: z.string().min(5).max(5000),
+  name: z.string().max(100).optional().default("").transform(v => v.trim()),
+  email: z.string().transform(v => v.trim().toLowerCase()).pipe(z.string().email()),
+  subject: z.string().max(140).optional().default("").transform(v => v.trim()),
+  message: z.string().transform(v => v.trim()).pipe(z.string().min(5).max(5000)),
 });
 
 export const POST = withErrorHandler(async (req: Request) => {
   const ip = getClientIp(req);
   const rl = rateLimit({ key: `contact:${ip}`, limit: 5, windowMs: 10 * 60 * 1000 });
   if (!rl.ok) {
-    return fail(
-      "rate_limited",
-      429,
-      undefined,
-      { retryAfterSec: rl.retryAfterSec },
-      { headers: { "Retry-After": String(rl.retryAfterSec) } }
-    );
+    return fail("rate_limited", 429, undefined, { retryAfterSec: rl.retryAfterSec }, { headers: { "Retry-After": String(rl.retryAfterSec) } });
   }
 
   const raw = await req.json().catch(() => ({}));
@@ -35,16 +28,8 @@ export const POST = withErrorHandler(async (req: Request) => {
 
   const { name, email, subject, message } = parsed.data;
 
-  const inbox =
-    process.env.ADMIN_INBOX_EMAIL ||
-    process.env.NEXT_PUBLIC_CONTACT_EMAIL ||
-    "info@truesweden.co";
-
-  if (!inbox) return fail("missing_inbox_email", 500);
-
-  const subjectFinal = subject.trim()
-    ? `True Sweden: ${subject.trim()}`
-    : "True Sweden: Contact";
+  const inbox = process.env.ADMIN_INBOX_EMAIL || process.env.NEXT_PUBLIC_CONTACT_EMAIL || "info@truesweden.co";
+  const subjectFinal = subject ? `True Sweden: ${subject}` : "True Sweden: Contact";
 
   const html = `
     <div style="font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial;line-height:1.5">
@@ -57,21 +42,15 @@ export const POST = withErrorHandler(async (req: Request) => {
     </div>
   `;
 
-  // ВАЖНО: если enqueueEmail падает — увидишь в логах
-  try {
-    await enqueueEmail({ to: inbox, subject: subjectFinal, html });
+  if (!isSmtpConfigured()) return fail("smtp_not_configured", 503);
 
-    if (process.env.CONTACT_AUTOREPLY === "1") {
-      await enqueueEmail({
-        to: email,
-        subject: "True Sweden: ми отримали ваше повідомлення",
-        html: "<p>Дякуємо! Ми отримали ваше повідомлення і скоро відповімо.</p><p>— True Sweden</p>",
-      });
-    }
-  } catch (err: any) {
-    console.error("CONTACT_EMAIL_SEND_FAILED:", err);
-    return fail("email_send_failed", 500, undefined, {
-      message: err?.message || String(err),
+  await sendMail({ to: inbox, subject: subjectFinal, html });
+
+  if (process.env.CONTACT_AUTOREPLY === "1") {
+    await sendMail({
+      to: email,
+      subject: "True Sweden: ми отримали ваше повідомлення",
+      html: "<p>Дякуємо! Ми отримали ваше повідомлення і скоро відповімо.</p><p>— True Sweden</p>",
     });
   }
 
