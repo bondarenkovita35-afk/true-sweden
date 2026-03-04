@@ -1,12 +1,7 @@
 import nodemailer from "nodemailer";
 
 function hasSmtpConfig() {
-  return Boolean(
-    process.env.SMTP_HOST &&
-      process.env.SMTP_USER &&
-      process.env.SMTP_PASS &&
-      process.env.SMTP_PORT
-  );
+  return Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS);
 }
 
 type SendMailArgs =
@@ -23,25 +18,16 @@ function getTransporter() {
   const user = process.env.SMTP_USER!;
   const pass = process.env.SMTP_PASS!;
 
-  const secure = port === 465; // 465 => implicit TLS, 587/50587 => STARTTLS
-
   transporter = nodemailer.createTransport({
     host,
     port,
-    secure,
+    secure: port === 465, // 465 = implicit TLS
     auth: { user, pass },
-
-    // На практике иногда помогает на хостингах:
-    // tls: { servername: host },
   });
 
   return transporter;
 }
 
-/**
- * Sends an email via SMTP.
- * Supports both sendMail(to, subject, html) and sendMail({to, subject, html}).
- */
 export async function sendMail(...args: any[]) {
   if (!hasSmtpConfig()) {
     throw new Error("smtp_not_configured");
@@ -56,11 +42,16 @@ export async function sendMail(...args: any[]) {
   const subject = Array.isArray(input) ? input[1] : input.subject;
   const html = Array.isArray(input) ? input[2] : input.html;
 
-  // ВАЖНО: дефолт FROM должен быть в твоём домене .co
-  const from = process.env.SMTP_FROM || "True Sweden <info@truesweden.co>";
+  // ВАЖНО: from лучше в формате "Name <email>"
+  const from =
+    process.env.SMTP_FROM || `True Sweden <${process.env.SMTP_USER || "no-reply@truesweden.co"}>`;
 
-  // Вернём результат, иногда полезно для дебага
-  return await getTransporter().sendMail({ from, to, subject, html });
+  const t = getTransporter();
+
+  // (опционально) диагностика
+  // console.log("SMTP_SEND", { host: process.env.SMTP_HOST, port: process.env.SMTP_PORT, user: process.env.SMTP_USER, from, to });
+
+  return await t.sendMail({ from, to, subject, html });
 }
 
 export function isSmtpConfigured() {
