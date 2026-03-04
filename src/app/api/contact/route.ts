@@ -3,7 +3,6 @@ import { withErrorHandler } from "../../../lib/api/withErrorHandler";
 import { ok, fail } from "../../../lib/api/http";
 import { isSmtpConfigured, sendMail } from "../../../lib/mailer";
 import { getClientIp, rateLimit } from "../../../lib/rateLimit";
-console.log("CONTACT_HIT", new Date().toISOString());
 
 export const runtime = "nodejs";
 
@@ -21,10 +20,14 @@ const ContactSchema = z.object({
 });
 
 export const POST = withErrorHandler(async (req: Request) => {
+  // ✅ ЛОГ: этот лог должен появиться каждый раз при отправке формы
+  console.log("CONTACT_HIT", new Date().toISOString());
+
   // Rate limit
   const ip = getClientIp(req);
   const rl = rateLimit({ key: `contact:${ip}`, limit: 5, windowMs: 10 * 60 * 1000 });
   if (!rl.ok) {
+    console.warn("CONTACT_RATE_LIMITED", { ip, retryAfterSec: rl.retryAfterSec });
     return fail(
       "rate_limited",
       429,
@@ -38,6 +41,7 @@ export const POST = withErrorHandler(async (req: Request) => {
   const raw = await req.json().catch(() => ({}));
   const parsed = ContactSchema.safeParse(raw);
   if (!parsed.success) {
+    console.warn("CONTACT_INVALID_PAYLOAD", parsed.error.issues);
     return fail("invalid_payload", 400, undefined, { issues: parsed.error.issues });
   }
 
@@ -61,12 +65,22 @@ export const POST = withErrorHandler(async (req: Request) => {
     </div>
   `;
 
-  // SMTP check
+  // SMTP check + лог env (без пароля!)
+  const debugEnv = {
+    SMTP_HOST: process.env.SMTP_HOST ? "set" : "missing",
+    SMTP_PORT: process.env.SMTP_PORT || "missing",
+    SMTP_USER: process.env.SMTP_USER ? "set" : "missing",
+    SMTP_FROM: process.env.SMTP_FROM || "missing",
+    ADMIN_INBOX_EMAIL: process.env.ADMIN_INBOX_EMAIL || "missing",
+  };
+  console.log("CONTACT_SMTP_ENV", debugEnv);
+
   if (!isSmtpConfigured()) {
-    return fail("smtp_not_configured", 503);
+    console.error("CONTACT_SMTP_NOT_CONFIGURED", debugEnv);
+    return fail("smtp_not_configured", 503, undefined, debugEnv);
   }
 
-  // SEND (главное): если упало — логируем и возвращаем ошибку, а не 200
+  // SEND
   try {
     const r = await sendMail({ to: inbox, subject: subjectFinal, html });
     console.log("CONTACT_SENDMAIL_OK", {
@@ -80,7 +94,7 @@ export const POST = withErrorHandler(async (req: Request) => {
     return fail("email_send_failed", 500, undefined, { message: e?.message || String(e) });
   }
 
-  // Autoreply (не обязательно блокировать форму, если автоответ упал)
+  // Autoreply (optional)
   if (process.env.CONTACT_AUTOREPLY === "1") {
     try {
       await sendMail({
@@ -104,5 +118,6 @@ function escapeHtml(input: unknown) {
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;")
+    .replaceAll("'", "&quot;")
     .replaceAll("'", "&#39;");
 }
