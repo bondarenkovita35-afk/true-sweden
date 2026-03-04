@@ -6,7 +6,7 @@ const bcrypt = require("bcryptjs");
 const prisma = new PrismaClient();
 
 async function main() {
-  const email = "admin@truesweden.com";
+  const email = "admin@truesweden.co";
   const password = "Admin123456"; // можешь поменять
 
   const passwordHash = await bcrypt.hash(password, 10);
