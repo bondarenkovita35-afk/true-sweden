@@ -39,7 +39,7 @@ export const POST = withErrorHandler(async (req: Request) => {
   const inbox =
     process.env.ADMIN_INBOX_EMAIL ||
     process.env.NEXT_PUBLIC_CONTACT_EMAIL ||
-    "info@truesweden.co";
+    "bondarenkovita35@gmail.com";
 
   const subjectFinal = subject ? `True Sweden: ${subject}` : "True Sweden: Contact";
 
