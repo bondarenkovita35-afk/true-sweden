@@ -20,9 +20,6 @@ export default function ContactsPage() {
               <a className="ts-storeLink" href="https://wa.me/" target="_blank" rel="noreferrer">
                 <span className="ts-storeDot" /> WhatsApp
               </a>
-              <a className="ts-storeLink" href={`mailto:${contactEmail}`}>
-                <span className="ts-storeDot" /> {contactEmail}
-              </a>
             </div>
 
             <div className="ts-divider" />
