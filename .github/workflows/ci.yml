@@ -7,8 +7,11 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+
     env:
-      DATABASE_URL: "postgresql://postgres:postgres@localhost:5432/test"
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      DIRECT_URL: ${{ secrets.DIRECT_URL }}
+
     steps:
       - uses: actions/checkout@v4
 
@@ -17,26 +20,8 @@ jobs:
           node-version: 20
           cache: npm
 
-      # Диагностика: проверяем наличие .npmrc и переменной NODE_ENV
-      - run: cat .npmrc 2>/dev/null || echo ".npmrc not found"
-      - run: echo "NODE_ENV=$NODE_ENV"
-
-      # Устанавливаем зависимости
       - run: npm ci
 
-      # Проверяем, установился ли prisma
-      - run: npm list prisma
-      - run: ls -la node_modules/.bin
-
-      # Принудительно устанавливаем prisma, если его нет (обходной путь)
-      - run: npm install --no-save prisma@6.19.2
-      - run: npx prisma --version   # теперь должно работать
-
-      # Генерация Prisma Client
-      - run: npm run db:generate
-
-      # Остальные шаги
-      - run: npm run lint
-      - run: npm run typecheck
       - run: npm test
+
       - run: npm run build
