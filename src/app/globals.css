@@ -508,3 +508,89 @@ MOBILE SAFE FIX (FINAL)
     opacity: .55 !important;
   }
 }
+
+/* ===========================
+   TS SHARP 10/10 MINI PATCH (SAFE)
+   Paste at END    udalit esli ne ponravitsa
+=========================== */
+
+:root{
+  /* stronger type contrast + pro focus */
+  --text: rgba(47,42,38,.95);
+  --muted: rgba(47,42,38,.78);
+  --muted2: rgba(47,42,38,.62);
+  --focusRing: 0 0 0 6px rgba(176,140,92,.18);
+
+  /* sane z-index scale (keeps your fix, looks pro) */
+  --z-header: 50;
+  --z-popover: 60;
+}
+
+/* typography polish (no new fonts) */
+body{ color: var(--text); letter-spacing: .01em; }
+.ts-lead{ color: var(--muted); }
+.ts-label,.ts-userEmail,.ts-pillNote,.ts-footerSmall{ color: var(--muted2); }
+
+/* enforce sharp system (no rounding) */
+.ts-shell,.ts-headerBar,.ts-card,
+.ts-storeLink,.ts-mobileNav,.ts-userPanel,.ts-userLink,
+.ts-input,.ts-cartItem,.ts-empty,.ts-photoCardClean,
+.ts-brandChipGold{ border-radius: 0 !important; }
+
+/* keep pills as pills */
+.ts-btn,.ts-burger,.ts-iconPill,.ts-badge,.ts-footerCreditLink{
+  border-radius: 999px !important;
+}
+
+/* focus-visible = professional accessibility */
+.ts-btn:focus-visible,
+.ts-nav a:focus-visible,
+.ts-storeLink:focus-visible,
+.ts-iconPill:focus-visible,
+.ts-userLink:focus-visible,
+.ts-burger:focus-visible,
+.ts-footer a:focus-visible,
+.ts-footerCreditLink:focus-visible,
+.ts-input:focus-visible{
+  outline: none;
+  box-shadow: var(--focusRing), var(--shadowMini);
+  border-color: rgba(176,140,92,.40) !important;
+}
+
+/* smoother, more premium hover (less “jumpy”) */
+.ts-storeLink:hover{ transform: translateY(-1px); }
+.ts-btn{ transition: transform .14s ease, box-shadow .14s ease, background .14s ease, border-color .14s ease; }
+
+/* keep your menu fix, but with clean scale */
+.ts-header{ z-index: var(--z-header) !important; }
+.ts-userPanel{ z-index: var(--z-popover) !important; }
+
+/* motion accessibility */
+@media (prefers-reduced-motion: reduce){
+  *{ transition:none !important; animation:none !important; }
+}
+
+
+
+/* Premium clarity: make glass lighter, keep luxury */
+.ts-shell{
+  background: linear-gradient(180deg, rgba(255,255,255,.72), rgba(247,242,234,.44)) !important;
+  box-shadow: 0 28px 78px rgba(23,18,14,.16) !important;
+  backdrop-filter: blur(14px) !important;
+}
+.ts-headerBar{
+  background: linear-gradient(180deg, rgba(245,236,226,.70), rgba(239,227,214,.44)) !important;
+}
+
+:root{
+  --line: rgba(47,42,38,.12) !important;
+  --line2: rgba(47,42,38,.08) !important;
+}
+
+@media (max-width: 560px){
+  .ts-shell{ backdrop-filter: blur(10px) !important; }
+}
+
+@media (max-width: 560px){
+  .ts-shell{ box-shadow: 0 18px 54px rgba(23,18,14,.14) !important; }
+}
