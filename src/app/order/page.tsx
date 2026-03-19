@@ -23,7 +23,7 @@ type OrderFormState = {
   phone: string;
 
   npCity: string;
-  npBranch: string; // ОБЯЗАТЕЛЬНО
+  npBranch: string;
 
   comment: string;
 };
@@ -43,7 +43,7 @@ function isEmail(v: string) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
 }
 
-const STORAGE_KEY = "true_sweden_order_session_v3"; // <-- новая версия ключа
+const STORAGE_KEY = "true_sweden_order_session_v3";
 
 /** ================= CALC =================
 0–1500 => 200
@@ -59,11 +59,11 @@ function calcService(goodsSek: number) {
 
   if (goodsSek <= 5000) {
     const extra = goodsSek - 1500;
-    const steps = Math.ceil(extra / 1000); // 1..4
-    return 200 + steps * 100; // 300..600
+    const steps = Math.ceil(extra / 1000);
+    return 200 + steps * 100;
   }
 
-  const base = 600; // сервис на 5000
+  const base = 600;
   const stepsAfter = Math.ceil((goodsSek - 5000) / 1000);
   return base + stepsAfter * 50;
 }
@@ -75,7 +75,7 @@ function calcShipping(weightKg: number) {
 }
 
 function calcDuty(goodsSek: number, dutyRate: number) {
-  if (goodsSek <= 1500) return 0;
+  if (goodsSek <= 3000) return 0;
   return Math.round(goodsSek * dutyRate);
 }
 
@@ -83,10 +83,7 @@ function formatSek(n: number) {
   return `${n.toLocaleString("uk-UA")} kr`;
 }
 
-/** ================= STORAGE (localStorage) =================
-ВАЖНО: используем localStorage (не стирается при переходах/перезагрузке).
-И главное: не сохраняем, пока не сделали hydrate.
-*/
+/** ================= STORAGE ================= */
 function loadState(): PersistedState | null {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -110,7 +107,6 @@ function saveState(state: PersistedState) {
 
 /** ================= PAGE ================= */
 export default function OrderPage() {
-  /** ===== DEFAULTS ===== */
   const defaultForm: OrderFormState = {
     firstName: "",
     lastName: "",
@@ -121,14 +117,12 @@ export default function OrderPage() {
     comment: "",
   };
 
-  /** ===== STATE ===== */
   const [items, setItems] = useState<CartItem[]>([]);
   const [form, setForm] = useState<OrderFormState>(defaultForm);
 
   const [dutyRate, setDutyRate] = useState<number>(0.1);
   const [sekToUsdRate, setSekToUsdRate] = useState<number>(0.095);
 
-  // add item fields
   const [url, setUrl] = useState("");
   const [unitPriceSek, setUnitPriceSek] = useState<string>("1000");
   const [unitWeightKg, setUnitWeightKg] = useState<string>("1");
@@ -137,15 +131,12 @@ export default function OrderPage() {
   const [color, setColor] = useState<string>("");
   const [note, setNote] = useState<string>("");
 
-  // submit
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<{ publicNumber: string; orderDbId: string } | null>(null);
 
-  // ✅ Ключевое: флаг гидрации
   const [hydrated, setHydrated] = useState(false);
 
-  /** ===== LOAD once (hydrate) ===== */
   useEffect(() => {
     const st = loadState();
 
@@ -156,18 +147,15 @@ export default function OrderPage() {
       if (typeof st.sekToUsdRate === "number") setSekToUsdRate(st.sekToUsdRate);
     }
 
-    // ✅ только после загрузки разрешаем сохранение
     setHydrated(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  /** ===== SAVE on any change (НО ТОЛЬКО ПОСЛЕ hydrate) ===== */
   useEffect(() => {
-    if (!hydrated) return; // ✅ вот это и фиксит “пропадает”
+    if (!hydrated) return;
     saveState({ items, form, dutyRate, sekToUsdRate });
   }, [items, form, dutyRate, sekToUsdRate, hydrated]);
 
-  /** ===== TOTALS ===== */
   const goodsSek = useMemo(() => items.reduce((s, x) => s + x.unitPriceSek * x.qty, 0), [items]);
   const weightKg = useMemo(() => items.reduce((s, x) => s + x.unitWeightKg * x.qty, 0), [items]);
 
@@ -187,7 +175,6 @@ export default function OrderPage() {
 
   const linksFromCart = useMemo(() => items.map((x) => x.url).filter(Boolean).join("\n"), [items]);
 
-  /** ===== CART ACTIONS ===== */
   function addItem() {
     setError(null);
     setSuccess(null);
@@ -238,12 +225,10 @@ export default function OrderPage() {
     setItems([]);
   }
 
-  /** ===== FORM ===== */
   function updateForm<K extends keyof OrderFormState>(key: K, value: OrderFormState[K]) {
     setForm((prev) => ({ ...prev, [key]: value }));
   }
 
-  /** ===== SUBMIT ===== */
   async function submitOrder() {
     trackClick("order_submit");
     setError(null);
@@ -268,10 +253,8 @@ export default function OrderPage() {
         phone: form.phone.trim(),
         npCity: form.npCity.trim(),
         npBranch: form.npBranch.trim(),
-
         comment: form.comment.trim(),
         links: linksFromCart,
-
         cart: items.map(({ id, ...rest }) => rest),
         totals: {
           goodsSek,
@@ -310,7 +293,6 @@ export default function OrderPage() {
         orderDbId: String(data?.order?.id || ""),
       });
 
-      // очищаем только после успеха
       setItems([]);
       setForm(defaultForm);
 
@@ -319,14 +301,14 @@ export default function OrderPage() {
       } catch {
         // ignore
       }
-    } catch (e: any) {
-      setError(e?.message || "Не вдалося відправити заявку");
+    } catch (e: unknown) {
+      const message = e instanceof Error ? e.message : "Не вдалося відправити заявку";
+      setError(message);
     } finally {
       setSending(false);
     }
   }
 
-  /** ===== UI ===== */
   return (
     <div className="ts-page">
       <div className="ts-shell">
@@ -337,7 +319,7 @@ export default function OrderPage() {
           </p>
 
           <div className="ts-btnRow" style={{ marginTop: 12 }}>
-            <Link className="ts-btn ts-btnPrimary" href="/stores" target="_blank">
+            <Link className="ts-btn ts-btnPrimary" href="/stores" target="_blank" rel="noreferrer">
               🔗 Магазини (у новій вкладці)
             </Link>
             <Link className="ts-btn ts-btnGhost" href="/ai-fitting">
@@ -346,14 +328,12 @@ export default function OrderPage() {
           </div>
 
           <div className="ts-muted" style={{ marginTop: 10 }}>
-            Стан збереження:{" "}
-            <b>{hydrated ? "✅ дані завантажено і зберігаються" : "⏳ завантаження..."}</b>
+            Стан збереження: <b>{hydrated ? "✅ дані завантажено і зберігаються" : "⏳ завантаження..."}</b>
           </div>
         </div>
 
         <div className="ts-divider" />
 
-        {/* 1) ADD ITEM */}
         <div className="ts-card ts-section">
           <h2 className="ts-h2">1) Додати товар</h2>
 
@@ -408,7 +388,6 @@ export default function OrderPage() {
 
         <div className="ts-divider" />
 
-        {/* 2) CART */}
         <div className="ts-card ts-section">
           <div className="ts-cartHeader">
             <h2 className="ts-h2" style={{ margin: 0 }}>
@@ -456,19 +435,32 @@ export default function OrderPage() {
 
         <div className="ts-divider" />
 
-        {/* 3) CALC */}
         <div className="ts-card ts-section">
           <h2 className="ts-h2">3) Розрахунок (SEK + USD)</h2>
 
           <div style={{ display: "grid", gap: 10, gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", marginTop: 12 }}>
             <label>
               <div style={{ fontSize: 12, color: "rgba(47,42,38,.72)" }}>Мито (частка)</div>
-              <input className="ts-input" value={dutyRate} onChange={(e) => setDutyRate(Number(e.target.value || 0))} type="number" step="0.01" min={0} />
+              <input
+                className="ts-input"
+                value={dutyRate}
+                onChange={(e) => setDutyRate(Math.max(0, Number(e.target.value || 0)))}
+                type="number"
+                step="0.01"
+                min={0}
+              />
             </label>
 
             <label>
               <div style={{ fontSize: 12, color: "rgba(47,42,38,.72)" }}>Курс SEK → USD</div>
-              <input className="ts-input" value={sekToUsdRate} onChange={(e) => setSekToUsdRate(Number(e.target.value || 0))} type="number" step="0.001" min={0} />
+              <input
+                className="ts-input"
+                value={sekToUsdRate}
+                onChange={(e) => setSekToUsdRate(Math.max(0, Number(e.target.value || 0)))}
+                type="number"
+                step="0.001"
+                min={0}
+              />
             </label>
           </div>
 
@@ -487,7 +479,7 @@ export default function OrderPage() {
           </div>
 
           <div style={{ marginTop: 12, fontSize: 12, color: "rgba(47,42,38,.62)", lineHeight: 1.6 }}>
-            До 1500 kr мито не застосовується. Доставка: 200 kr до 10 кг, після 10 кг — +20 kr за кожен кг.
+            До 3000 kr мито не застосовується. Доставка: 200 kr до 10 кг, після 10 кг — +20 kr за кожен кг.
             <br />
             За потреби ми можемо <b>розділити замовлення на кілька відправлень</b> — інколи це допомагає оптимізувати витрати залежно від суми та правил оформлення.
           </div>
@@ -495,7 +487,6 @@ export default function OrderPage() {
 
         <div className="ts-divider" />
 
-        {/* 4) CLIENT */}
         <div className="ts-card ts-section">
           <h2 className="ts-h2">4) Дані клієнта (Нова Пошта)</h2>
 
@@ -503,8 +494,8 @@ export default function OrderPage() {
             <div style={{ display: "grid", gap: 10, gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))" }}>
               <input className="ts-input" placeholder="Ім’я *" value={form.firstName} onChange={(e) => updateForm("firstName", e.target.value)} />
               <input className="ts-input" placeholder="Прізвище *" value={form.lastName} onChange={(e) => updateForm("lastName", e.target.value)} />
-              <input className="ts-input" placeholder="Email *" value={form.email} onChange={(e) => updateForm("email", e.target.value)} />
-              <input className="ts-input" placeholder="Телефон *" value={form.phone} onChange={(e) => updateForm("phone", e.target.value)} />
+              <input className="ts-input" type="email" placeholder="Email *" value={form.email} onChange={(e) => updateForm("email", e.target.value)} />
+              <input className="ts-input" type="tel" placeholder="Телефон *" value={form.phone} onChange={(e) => updateForm("phone", e.target.value)} />
 
               <input className="ts-input" placeholder="Місто (Нова Пошта) *" value={form.npCity} onChange={(e) => updateForm("npCity", e.target.value)} />
               <input className="ts-input" placeholder="Нова Пошта: № відділення/поштомату *" value={form.npBranch} onChange={(e) => updateForm("npBranch", e.target.value)} />
@@ -523,7 +514,6 @@ export default function OrderPage() {
 
         <div className="ts-divider" />
 
-        {/* 5) CONFIRM */}
         <div className="ts-card ts-section">
           <h2 className="ts-h2">5) Підтвердження</h2>
           <p className="ts-muted" style={{ marginTop: 10 }}>
@@ -549,7 +539,6 @@ export default function OrderPage() {
             <button className="ts-btn ts-btnPrimary" type="button" onClick={submitOrder} disabled={sending}>
               {sending ? "Відправка..." : "Підтвердити замовлення"}
             </button>
-
 
             <a
               className={"ts-btn ts-btnGold" + (success?.orderDbId ? "" : " ts-btnDisabled")}

@@ -2,170 +2,318 @@
 
 import { useEffect, useMemo, useState } from "react";
 
-type Row = { month: string; orders: number; revenueSek: number; profitSek: number };
-type TopRow = { key: string; orders: number; revenueSek: number; profitSek: number };
+type AnyOrder = Record<string, any>;
 
-function money(n: any, digits = 0) {
-  const x = Number(n || 0);
-  return x.toLocaleString("sv-SE", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+type Row = {
+  month: string;
+  orders: number;
+  revenueSek: number;
+  profitSek: number;
+};
+
+type TopRow = {
+  key: string;
+  orders: number;
+  revenueSek: number;
+  profitSek: number;
+};
+
+function money(value: unknown, digits = 0) {
+  const n = Number(value ?? 0);
+  const safe = Number.isFinite(n) ? n : 0;
+  return safe.toLocaleString("sv-SE", {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  });
 }
 
-function hostFromUrl(u: any) {
+function n0(value: unknown) {
+  const n = Number(value);
+  return Number.isFinite(n) ? n : 0;
+}
+
+function firstNonEmptyString(...values: unknown[]) {
+  for (const v of values) {
+    const s = String(v ?? "").trim();
+    if (s) return s;
+  }
+  return "";
+}
+
+function hostFromUrl(value: unknown) {
+  const raw = String(value ?? "").trim();
+  if (!raw) return "";
+
   try {
-    const url = new URL(String(u || ""));
+    const url = new URL(raw);
     return url.hostname.replace(/^www\./, "");
   } catch {
     return "";
   }
 }
 
-function n0(v: any) {
-  const x = Number(v);
-  return Number.isFinite(x) ? x : 0;
+function getCreatedDate(order: AnyOrder) {
+  const raw =
+    order?.createdAt ??
+    order?.created ??
+    order?.date ??
+    order?.created_at ??
+    order?.updatedAt ??
+    null;
+
+  if (!raw) return null;
+
+  const d = new Date(raw);
+  return Number.isNaN(d.getTime()) ? null : d;
 }
 
-/** Определяем: заказ считается “оплаченным” или “завершённым” */
-function isPaidLike(o: any) {
-  const status = String(o?.status || o?.paymentStatus || o?.state || "").toLowerCase().trim();
-  const paidBool =
-    o?.isPaid === true ||
-    o?.paid === true ||
-    o?.paidAt != null ||
-    o?.paymentConfirmed === true ||
-    o?.paymentReceived === true;
+function getMonthKey(order: AnyOrder) {
+  const d = getCreatedDate(order);
+  if (!d) return "unknown";
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
 
-  // Если статус есть — фильтруем по нему
-  if (status) {
-    // сюда попадают любые варианты “оплачено/завершено/в работе”
-    const ok =
-      status.includes("paid") ||
-      status.includes("success") ||
-      status.includes("completed") ||
-      status.includes("delivered") ||
-      status.includes("done") ||
-      status.includes("готов") ||
-      status.includes("опла") || // оплачено
-      status.includes("усп") ||  // успешно
-      status.includes("викон") || // виконано
-      status.includes("достав"); // доставлено
+function getRevenueSek(order: AnyOrder) {
+  return n0(
+    order?.totalSek ??
+      order?.total ??
+      order?.amountSek ??
+      order?.sumSek ??
+      order?.amount ??
+      order?.finalAmount ??
+      order?.totalAmount ??
+      order?.clientTotalSek ??
+      order?.price ??
+      0
+  );
+}
 
-    const bad =
-      status.includes("cancel") ||
-      status.includes("canceled") ||
-      status.includes("refunded") ||
-      status.includes("failed") ||
-      status.includes("unpaid") ||
-      status.includes("pending") ||
-      status.includes("draft") ||
-      status.includes("отмен") ||
-      status.includes("скас") ||
-      status.includes("очіку") ||
-      status.includes("чернет");
+function getCostsSek(order: AnyOrder) {
+  const purchase = n0(
+    order?.actualPurchaseSek ??
+      order?.purchaseSek ??
+      order?.costPurchaseSek ??
+      order?.costSek ??
+      order?.buySek
+  );
 
-    // если явно bad — не считаем
-    if (bad) return false;
-    // если явно ok — считаем
-    if (ok) return true;
-  }
+  const shipping = n0(
+    order?.actualShippingSek ??
+      order?.shippingSek ??
+      order?.deliverySek ??
+      order?.costShippingSek
+  );
 
-  // если статуса нет — пробуем по булевым полям
-  return paidBool;
+  const customs = n0(
+    order?.actualCustomsSek ??
+      order?.customsSek ??
+      order?.dutySek ??
+      order?.taxSek ??
+      order?.vatSek
+  );
+
+  const extra = n0(
+    order?.actualExtraSek ??
+      order?.extraSek ??
+      order?.additionalSek ??
+      order?.otherCostsSek
+  );
+
+  const actualTotalCosts = n0(
+    order?.actualCostsSek ??
+      order?.actualTotalCostsSek ??
+      order?.costsSek ??
+      order?.expensesSek
+  );
+
+  if (actualTotalCosts > 0) return actualTotalCosts;
+  return purchase + shipping + customs + extra;
+}
+
+function getProfitSek(order: AnyOrder) {
+  const dbProfit = Number(order?.profitSek);
+  if (Number.isFinite(dbProfit)) return dbProfit;
+
+  return getRevenueSek(order) - getCostsSek(order);
+}
+
+function getCity(order: AnyOrder) {
+  return (
+    firstNonEmptyString(
+      order?.npCity,
+      order?.city,
+      order?.deliveryCity,
+      order?.shippingCity,
+      order?.customerCity,
+      order?.addressCity
+    ) || "—"
+  );
+}
+
+function getShopHost(order: AnyOrder) {
+  const url =
+    firstNonEmptyString(
+      order?.items?.[0]?.url,
+      order?.items?.[0]?.link,
+      order?.productUrl,
+      order?.productLink,
+      order?.links,
+      order?.url,
+      order?.shopUrl
+    ) || "";
+
+  return hostFromUrl(url) || "(unknown)";
 }
 
 /**
- * Считаем прибыль:
- * profit = totalSek - (закупка + доставка + мито + доп)
- * Берём “фактические” поля если есть, иначе любые похожие.
+ * Более мягкая логика:
+ * 1) если явно cancelled/refunded/failed/draft/unpaid -> исключаем
+ * 2) если явно paid/completed/delivered/confirmed etc -> включаем
+ * 3) если есть булевые признаки оплаты -> включаем
+ * 4) если заказ имеет выручку > 0 и не выглядит отменённым -> тоже включаем
  */
-function calcProfitSek(o: any) {
-  // выручка
-  const total = n0(o?.totalSek ?? o?.total ?? o?.amountSek ?? o?.sumSek);
+function isPaidLike(order: AnyOrder) {
+  const status = firstNonEmptyString(
+    order?.status,
+    order?.paymentStatus,
+    order?.state,
+    order?.orderStatus
+  ).toLowerCase();
 
-  // фактические расходы (или любые похожие)
-  const purchase =
-    n0(o?.actualPurchaseSek ?? o?.purchaseSek ?? o?.costPurchaseSek ?? o?.costSek ?? o?.buySek);
+  const paidBool =
+    order?.isPaid === true ||
+    order?.paid === true ||
+    order?.paidAt != null ||
+    order?.paymentConfirmed === true ||
+    order?.paymentReceived === true ||
+    order?.isPaymentConfirmed === true;
 
-  const shipping =
-    n0(o?.actualShippingSek ?? o?.shippingSek ?? o?.deliverySek ?? o?.costShippingSek);
+  const bad =
+    status.includes("cancel") ||
+    status.includes("canceled") ||
+    status.includes("cancelled") ||
+    status.includes("refund") ||
+    status.includes("failed") ||
+    status.includes("unpaid") ||
+    status.includes("draft") ||
+    status.includes("отмен") ||
+    status.includes("скас") ||
+    status.includes("чернет") ||
+    status.includes("очіку");
 
-  const customs =
-    n0(o?.actualCustomsSek ?? o?.customsSek ?? o?.dutySek ?? o?.taxSek ?? o?.vatSek);
+  if (bad) return false;
 
-  const extra =
-    n0(o?.actualExtraSek ?? o?.extraSek ?? o?.additionalSek ?? o?.otherCostsSek);
+  const good =
+    status.includes("paid") ||
+    status.includes("success") ||
+    status.includes("completed") ||
+    status.includes("delivered") ||
+    status.includes("done") ||
+    status.includes("confirmed") ||
+    status.includes("approved") ||
+    status.includes("processing") ||
+    status.includes("in progress") ||
+    status.includes("in_progress") ||
+    status.includes("payment_submitted") ||
+    status.includes("manual_review") ||
+    status.includes("готов") ||
+    status.includes("опла") ||
+    status.includes("усп") ||
+    status.includes("подтверж") ||
+    status.includes("викон") ||
+    status.includes("достав") ||
+    status.includes("в робот") ||
+    status.includes("оброб");
 
-  // иногда ты могла сохранить “фактические расходы” одной суммой
-  const actualTotalCosts =
-    n0(o?.actualCostsSek ?? o?.actualTotalCostsSek ?? o?.costsSek ?? o?.expensesSek);
+  if (good) return true;
+  if (paidBool) return true;
 
-  const costs = actualTotalCosts > 0 ? actualTotalCosts : purchase + shipping + customs + extra;
-
-  const profit = total - costs;
-
-  // если в базе уже есть profitSek — берём его, НО только если он число
-  const dbProfit = Number(o?.profitSek);
-  if (Number.isFinite(dbProfit)) return dbProfit;
-
-  return profit;
+  const revenue = getRevenueSek(order);
+  return revenue > 0;
 }
 
-/** Нормализуем заказ для аналитики */
-function normalizeOrder(o: any) {
-  const createdAt = o?.createdAt || o?.created || o?.date || o?.created_at;
-  const d = createdAt ? new Date(createdAt) : null;
-  const month = d && !isNaN(d.getTime())
-    ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`
-    : "unknown";
-
-  const totalSek = n0(o?.totalSek ?? o?.total ?? o?.amountSek ?? o?.sumSek);
-  const profitSek = calcProfitSek(o);
-
-  return { raw: o, month, totalSek, profitSek };
+function extractOrders(payload: any): AnyOrder[] {
+  if (Array.isArray(payload)) return payload;
+  if (Array.isArray(payload?.orders)) return payload.orders;
+  if (Array.isArray(payload?.items)) return payload.items;
+  if (Array.isArray(payload?.rows)) return payload.rows;
+  if (Array.isArray(payload?.data)) return payload.data;
+  if (Array.isArray(payload?.result)) return payload.result;
+  return [];
 }
 
-export default function AdminAnalytics() {
+function normalizeOrder(order: AnyOrder) {
+  return {
+    raw: order,
+    month: getMonthKey(order),
+    totalSek: getRevenueSek(order),
+    profitSek: getProfitSek(order),
+    city: getCity(order),
+    host: getShopHost(order),
+  };
+}
+
+export default function AdminAnalyticsPage() {
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
+  const [orders, setOrders] = useState<AnyOrder[]>([]);
   const [rows, setRows] = useState<Row[]>([]);
-  const [orders, setOrders] = useState<any[]>([]);
 
   async function load() {
-    setErr(null);
     setLoading(true);
+    setErr(null);
 
     try {
-      const res = await fetch("/api/admin/orders?page=1&pageSize=500", { cache: "no-store" });
+      const res = await fetch("/api/admin/orders?page=1&pageSize=500", {
+        cache: "no-store",
+      });
+
       const data = await res.json().catch(() => null);
-      if (!res.ok) throw new Error(data?.error || "server_error");
 
-      const list = (data?.orders || []) as any[];
-
-      // ✅ ВАЖНО: считаем только “оплаченные/готовые”
-      const paidList = list.filter(isPaidLike);
-
-      setOrders(paidList);
-
-      // Сводка по месяцам
-      const map = new Map<string, { orders: number; revenueSek: number; profitSek: number }>();
-
-      for (const o of paidList) {
-        const n = normalizeOrder(o);
-
-        const cur = map.get(n.month) || { orders: 0, revenueSek: 0, profitSek: 0 };
-        cur.orders += 1;
-        cur.revenueSek += n.totalSek;
-        cur.profitSek += n.profitSek;
-        map.set(n.month, cur);
+      if (!res.ok) {
+        throw new Error(data?.error || data?.message || "server_error");
       }
 
-      const out: Row[] = Array.from(map.entries())
-        .filter(([m]) => m !== "unknown")
-        .sort((a, b) => (a[0] < b[0] ? 1 : -1))
-        .map(([month, v]) => ({ month, ...v }));
+      const allOrders = extractOrders(data);
 
-      setRows(out);
+      // Сначала пробуем только "оплаченные"
+      let analyticsOrders = allOrders.filter(isPaidLike);
+
+      // Если ничего не нашли — берём все заказы, чтобы аналитика не была пустой
+      // и чтобы можно было хотя бы увидеть данные.
+      if (analyticsOrders.length === 0 && allOrders.length > 0) {
+        analyticsOrders = allOrders;
+      }
+
+      setOrders(analyticsOrders);
+
+      const map = new Map<string, Row>();
+
+      for (const order of analyticsOrders) {
+        const n = normalizeOrder(order);
+        if (n.month === "unknown") continue;
+
+        const current = map.get(n.month) || {
+          month: n.month,
+          orders: 0,
+          revenueSek: 0,
+          profitSek: 0,
+        };
+
+        current.orders += 1;
+        current.revenueSek += n.totalSek;
+        current.profitSek += n.profitSek;
+
+        map.set(n.month, current);
+      }
+
+      const monthlyRows = Array.from(map.values()).sort((a, b) =>
+        a.month < b.month ? 1 : -1
+      );
+
+      setRows(monthlyRows);
     } catch (e: any) {
-      setErr(String(e?.message || "Ошибка"));
+      setErr(String(e?.message || "Ошибка загрузки аналитики"));
       setOrders([]);
       setRows([]);
     } finally {
@@ -177,50 +325,86 @@ export default function AdminAnalytics() {
     load();
   }, []);
 
-  const maxRevenue = useMemo(() => Math.max(1, ...rows.map((r) => r.revenueSek)), [rows]);
+  const maxRevenue = useMemo(() => {
+    return Math.max(1, ...rows.map((r) => r.revenueSek));
+  }, [rows]);
 
   const topCities = useMemo(() => {
     const map = new Map<string, TopRow>();
-    for (const o of orders) {
-      const city = String(o?.npCity || o?.city || o?.deliveryCity || "—").trim() || "—";
-      const n = normalizeOrder(o);
 
-      const cur = map.get(city) || { key: city, orders: 0, revenueSek: 0, profitSek: 0 };
-      cur.orders += 1;
-      cur.revenueSek += n.totalSek;
-      cur.profitSek += n.profitSek;
-      map.set(city, cur);
+    for (const order of orders) {
+      const n = normalizeOrder(order);
+      const key = n.city || "—";
+
+      const current = map.get(key) || {
+        key,
+        orders: 0,
+        revenueSek: 0,
+        profitSek: 0,
+      };
+
+      current.orders += 1;
+      current.revenueSek += n.totalSek;
+      current.profitSek += n.profitSek;
+
+      map.set(key, current);
     }
-    return Array.from(map.values()).sort((a, b) => b.orders - a.orders).slice(0, 8);
+
+    return Array.from(map.values())
+      .sort((a, b) => b.orders - a.orders || b.revenueSek - a.revenueSek)
+      .slice(0, 8);
   }, [orders]);
 
   const topShops = useMemo(() => {
     const map = new Map<string, TopRow>();
-    for (const o of orders) {
-      const url = o?.items?.[0]?.url || o?.links || o?.url || "";
-      const host = hostFromUrl(url) || "(unknown)";
-      const n = normalizeOrder(o);
 
-      const cur = map.get(host) || { key: host, orders: 0, revenueSek: 0, profitSek: 0 };
-      cur.orders += 1;
-      cur.revenueSek += n.totalSek;
-      cur.profitSek += n.profitSek;
-      map.set(host, cur);
+    for (const order of orders) {
+      const n = normalizeOrder(order);
+      const key = n.host || "(unknown)";
+
+      const current = map.get(key) || {
+        key,
+        orders: 0,
+        revenueSek: 0,
+        profitSek: 0,
+      };
+
+      current.orders += 1;
+      current.revenueSek += n.totalSek;
+      current.profitSek += n.profitSek;
+
+      map.set(key, current);
     }
-    return Array.from(map.values()).sort((a, b) => b.orders - a.orders).slice(0, 8);
+
+    return Array.from(map.values())
+      .sort((a, b) => b.orders - a.orders || b.revenueSek - a.revenueSek)
+      .slice(0, 8);
   }, [orders]);
 
   return (
     <div style={{ padding: 18 }}>
-      <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+      <div
+        style={{
+          display: "flex",
+          alignItems: "flex-end",
+          justifyContent: "space-between",
+          gap: 12,
+          flexWrap: "wrap",
+        }}
+      >
         <div>
           <h1 className="ts-h1">Аналитика</h1>
           <p className="ts-lead">
-            Сводка по месяцам + топ городов/магазинов (на основе <b>оплаченных</b> заказов).
+            Сводка по месяцам + топ городов/магазинов.
           </p>
         </div>
+
         <div className="ts-btnRow">
-          <button className="ts-btn ts-btnGhost" onClick={load} disabled={loading}>
+          <button
+            className="ts-btn ts-btnGhost"
+            onClick={load}
+            disabled={loading}
+          >
             Обновить
           </button>
         </div>
@@ -236,15 +420,31 @@ export default function AdminAnalytics() {
         <p className="ts-lead">Загрузка…</p>
       ) : (
         <>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 12, marginTop: 14 }}>
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
+              gap: 12,
+              marginTop: 14,
+            }}
+          >
             <div className="ts-card" style={{ padding: 12 }}>
               <div style={{ fontWeight: 850, marginBottom: 8 }}>Топ городов</div>
+
               {topCities.length === 0 ? (
                 <div className="ts-empty">Нет данных.</div>
               ) : (
                 <div style={{ display: "grid", gap: 8 }}>
                   {topCities.map((r) => (
-                    <div key={r.key} style={{ display: "flex", justifyContent: "space-between", gap: 10, fontSize: 13 }}>
+                    <div
+                      key={r.key}
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        gap: 10,
+                        fontSize: 13,
+                      }}
+                    >
                       <span style={{ fontWeight: 700 }}>{r.key}</span>
                       <span className="ts-muted">
                         {r.orders} • {money(r.revenueSek)} SEK
@@ -256,13 +456,24 @@ export default function AdminAnalytics() {
             </div>
 
             <div className="ts-card" style={{ padding: 12 }}>
-              <div style={{ fontWeight: 850, marginBottom: 8 }}>Топ магазинов (по домену ссылки)</div>
+              <div style={{ fontWeight: 850, marginBottom: 8 }}>
+                Топ магазинов (по домену ссылки)
+              </div>
+
               {topShops.length === 0 ? (
                 <div className="ts-empty">Нет данных.</div>
               ) : (
                 <div style={{ display: "grid", gap: 8 }}>
                   {topShops.map((r) => (
-                    <div key={r.key} style={{ display: "flex", justifyContent: "space-between", gap: 10, fontSize: 13 }}>
+                    <div
+                      key={r.key}
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        gap: 10,
+                        fontSize: 13,
+                      }}
+                    >
                       <span style={{ fontWeight: 700 }}>{r.key}</span>
                       <span className="ts-muted">
                         {r.orders} • {money(r.revenueSek)} SEK
@@ -271,9 +482,10 @@ export default function AdminAnalytics() {
                   ))}
                 </div>
               )}
+
               <div className="ts-divider" />
               <div className="ts-muted" style={{ fontSize: 12 }}>
-                Примечание: магазин определяется по домену первой ссылки товара.
+                Магазин определяется по домену первой ссылки товара.
               </div>
             </div>
           </div>
@@ -285,7 +497,14 @@ export default function AdminAnalytics() {
               <div style={{ display: "grid", gap: 10 }}>
                 {rows.map((r) => (
                   <div key={r.month} className="ts-card" style={{ padding: 12 }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+                    <div
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        gap: 12,
+                        flexWrap: "wrap",
+                      }}
+                    >
                       <div style={{ fontWeight: 850 }}>{r.month}</div>
                       <div style={{ fontSize: 12, opacity: 0.75 }}>
                         Заказов: <b>{r.orders}</b>
@@ -293,22 +512,46 @@ export default function AdminAnalytics() {
                     </div>
 
                     <div style={{ marginTop: 10, display: "grid", gap: 8 }}>
-                      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, opacity: 0.8 }}>
+                      <div
+                        style={{
+                          display: "flex",
+                          justifyContent: "space-between",
+                          fontSize: 12,
+                          opacity: 0.8,
+                        }}
+                      >
                         <span>Выручка</span>
                         <b>{money(r.revenueSek)} SEK</b>
                       </div>
-                      <div style={{ height: 10, borderRadius: 999, background: "rgba(47,42,38,.10)", overflow: "hidden" }}>
+
+                      <div
+                        style={{
+                          height: 10,
+                          borderRadius: 999,
+                          background: "rgba(47,42,38,.10)",
+                          overflow: "hidden",
+                        }}
+                      >
                         <div
                           style={{
                             height: "100%",
-                            width: `${Math.round((r.revenueSek / maxRevenue) * 100)}%`,
+                            width: `${Math.round(
+                              (r.revenueSek / maxRevenue) * 100
+                            )}%`,
                             background: "rgba(47,42,38,.38)",
                           }}
                         />
                       </div>
 
-                      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, opacity: 0.8 }}>
-                        <span>Прибыль (выручка − фактические расходы)</span>
+                      <div
+                        style={{
+                          display: "flex",
+                          justifyContent: "space-between",
+                          fontSize: 12,
+                          opacity: 0.8,
+                        }}
+                      >
+                        <span>Прибыль</span>
                         <b>{money(r.profitSek)} SEK</b>
                       </div>
                     </div>
@@ -319,7 +562,8 @@ export default function AdminAnalytics() {
 
             <div className="ts-divider" />
             <div style={{ fontSize: 12, opacity: 0.75 }}>
-              Если прибыль 0 — значит в заказе не заполнены расходы (или поля называются иначе).
+              Если прибыль 0 — в заказе могут быть не заполнены расходы либо поля
+              называются иначе.
             </div>
           </div>
         </>
