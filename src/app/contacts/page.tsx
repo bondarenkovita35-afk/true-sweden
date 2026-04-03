@@ -14,7 +14,7 @@ export default function ContactsPage() {
             <div style={{ lineHeight: 1.75 }}>Оберіть зручний канал зв’язку:</div>
             <div className="ts-divider" />
             <div style={{ display: "grid", gap: 10 }}>
-              <a className="ts-storeLink" href="https://t.me/" target="_blank" rel="noreferrer">
+              <a className="ts-storeLink" href="https://t.me/true_sweden" target="_blank" rel="noreferrer">
                 <span className="ts-storeDot" /> Telegram
               </a>
               <a className="ts-storeLink" href="https://wa.me/" target="_blank" rel="noreferrer">
