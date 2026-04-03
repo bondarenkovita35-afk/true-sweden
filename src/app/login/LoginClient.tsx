@@ -1,4 +1,5 @@
 "use client";
+
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -17,14 +18,20 @@ export default function LoginClient() {
   async function submit() {
     setErr(null);
     setLoading(true);
+
     try {
       const res = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, password }),
       });
+
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data?.error || "login_failed");
+
+      if (!res.ok) {
+        throw new Error(data?.error || "login_failed");
+      }
+
       clearAllOrderStorage();
       r.push(next);
     } catch (e: any) {
@@ -34,6 +41,7 @@ export default function LoginClient() {
         email_not_verified: "Підтвердіть email (перевірте пошту)",
         login_failed: "Не вдалося увійти",
       };
+
       setErr(map[String(e?.message || "")] || "Не вдалося увійти");
     } finally {
       setLoading(false);
@@ -45,7 +53,10 @@ export default function LoginClient() {
       <div className="ts-shell">
         <div className="ts-card ts-section">
           <h1 className="ts-h1">Вхід</h1>
-          <p className="ts-lead">Увійдіть, щоб бачити ваші замовлення та статус.</p>
+
+          <p className="ts-lead">
+            Увійдіть, щоб бачити ваші замовлення та статус.
+          </p>
 
           <div style={{ display: "grid", gap: 12, marginTop: 16 }}>
             <div
@@ -61,6 +72,7 @@ export default function LoginClient() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
               />
+
               <input
                 className="ts-input"
                 placeholder="Пароль"
@@ -70,14 +82,17 @@ export default function LoginClient() {
               />
             </div>
 
-            {err ? (
+            {err && (
               <div
                 className="ts-empty"
-                style={{ borderStyle: "solid", borderColor: "rgba(211,47,47,.35)" }}
+                style={{
+                  borderStyle: "solid",
+                  borderColor: "rgba(211,47,47,.35)",
+                }}
               >
                 ⚠️ {err}
               </div>
-            ) : null}
+            )}
 
             <div className="ts-btnRow">
               <button
@@ -89,6 +104,7 @@ export default function LoginClient() {
                 {loading ? "..." : "Увійти"}
               </button>
 
+              {/* 🔥 Google login */}
               <a className="ts-btn ts-btnGhost" href="/api/auth/google/start">
                 Увійти через Google
               </a>
