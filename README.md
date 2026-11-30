@@ -1,5 +1,5 @@
 # True Sweden — запуск локально (Windows / macOS / Linux)
-https://bondarenkovita35-afk.github.io/true-sweden/
+
 
 ## 1) Env файлы
 
